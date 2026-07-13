@@ -1,9 +1,82 @@
 """Tests for `graphify extract` CLI dispatch path in graphify.__main__."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 import graphify.__main__ as mainmod
+
+
+def _postgres_result():
+    """Minimal valid database extraction returned by the introspection stub."""
+    source = "postgresql:/db.example.test/app"
+    return {
+        "nodes": [
+            {
+                "id": "postgresql:app:public.widgets",
+                "label": "public.widgets",
+                "type": "table",
+                "file_type": "code",
+                "source_file": source,
+                "source_location": f"{source}:1",
+                "confidence": "EXTRACTED",
+            }
+        ],
+        "edges": [],
+    }
+
+
+@pytest.mark.parametrize("with_path", [False, True], ids=["postgres-only", "path-and-postgres"])
+def test_extract_postgres_reaches_introspection_and_writes_output(
+    monkeypatch, tmp_path, with_path
+):
+    """PostgreSQL-only mode must initialize the empty detection result.
+
+    The no-path form previously skipped ``detect()`` as intended, then crashed
+    with ``UnboundLocalError`` when common reporting code read ``detection``.
+    The path form is covered alongside it to preserve combined source + schema
+    extraction while fixing the database-only branch.
+    """
+    out_dir = tmp_path / "out"
+    argv = ["graphify", "extract"]
+    if with_path:
+        corpus = tmp_path / "corpus"
+        corpus.mkdir()
+        (corpus / "app.py").write_text("def application_entry():\n    return 1\n")
+        argv.append(str(corpus))
+    argv.extend(
+        [
+            "--postgres",
+            "postgresql://reader:secret@db.example.test/app",
+            "--out",
+            str(out_dir),
+            "--no-cluster",
+        ]
+    )
+
+    calls = []
+
+    def _introspect(dsn):
+        calls.append(dsn)
+        return _postgres_result()
+
+    monkeypatch.setattr("graphify.pg_introspect.introspect_postgres", _introspect)
+    monkeypatch.setattr(mainmod, "_check_skill_version", lambda _: None)
+    monkeypatch.setattr(mainmod.sys, "argv", argv)
+
+    with pytest.raises(SystemExit) as exc_info:
+        mainmod.main()
+
+    assert exc_info.value.code == 0
+    assert calls == ["postgresql://reader:secret@db.example.test/app"]
+
+    graph_path = out_dir / "graphify-out" / "graph.json"
+    graph = json.loads(graph_path.read_text(encoding="utf-8"))
+    labels = {node.get("label") for node in graph["nodes"]}
+    assert "public.widgets" in labels
+    if with_path:
+        assert any(str(label).startswith("application_entry") for label in labels)
 
 
 def _make_corpus(tmp_path):
