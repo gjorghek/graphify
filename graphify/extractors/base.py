@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from graphify.ids import make_id
+from graphify.extractors.models import LanguageConfig  # re-export for migrated helpers
 
 # Language built-in globals that AST may classify as call targets when used as
 # constructors or coercion functions (e.g. String(x), Number(x), Boolean(x)).

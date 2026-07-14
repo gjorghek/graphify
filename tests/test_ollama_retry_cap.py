@@ -5,6 +5,8 @@ GRAPHIFY_MAX_RETRIES still wins.
 """
 from __future__ import annotations
 
+import sys
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import graphify.llm as llm
@@ -24,7 +26,7 @@ def _capture_client_kwargs(monkeypatch):
         client.chat.completions.create.return_value = resp
         return client
 
-    monkeypatch.setattr("openai.OpenAI", _factory)
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=_factory))
     return captured
 
 

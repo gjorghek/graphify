@@ -12,6 +12,7 @@ written so an AI agent can execute it in a single session.
 | zig | yes |
 | elixir | yes |
 | razor | yes |
+| csharp | partial — helpers + cross-file/member-call resolvers live in `extractors/csharp*.py`; config-driven entry point still uses shared `_extract_generic` |
 | dart | yes |
 | rust | yes |
 | go | yes |
@@ -25,13 +26,17 @@ written so an AI agent can execute it in a single session.
 | sln | yes |
 | pascal_forms (dfm + lfm) | yes |
 | json_config | yes |
-| (config-driven core: python, js, java, c, cpp, csharp, kotlin, scala, php, lua, swift, groovy, vue, svelte, astro, xaml, groovy) | no — shared _extract_generic core, move as one batch |
+| (config-driven core: python, js, java, c, cpp, kotlin, scala, php, lua, swift, groovy, vue, svelte, astro, xaml, groovy) | no — shared _extract_generic core, move as one batch |
 | (other bespoke: julia, verilog, markdown, objc, csproj, slnx, lazarus_package, pascal) | no |
 
-Note: config-driven extractors (python, js, java, c, cpp, ruby, csharp,
+Note: config-driven extractors (python, js, java, c, cpp, ruby,
 kotlin, scala, php, lua, swift, groovy) depend on the shared
 `_extract_generic` core (~1,300 lines). Do NOT port them one-by-one; the core
 must move first as its own coordinated batch. Pick a bespoke extractor.
+
+C# is a deliberate middle path: its config-driven entry point still uses the
+shared engine, while C#-specific helpers, scoped facts, and cross-file/member-call
+resolvers live in dedicated modules.
 
 ## Invariants (non-negotiable)
 
